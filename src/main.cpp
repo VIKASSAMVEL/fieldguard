@@ -68,6 +68,23 @@ void enterDeepSleep(uint32_t duration_ms) {
     esp_deep_sleep_start();
 }
 
+// Unlike deep sleep, light sleep keeps RAM and peripheral state intact, so
+// polling the IMU across a light-sleep tick costs nothing beyond the tick
+// itself -- no BMI270 re-init, no ESP32-S3 reboot. Used only while actively
+// confirming a suspected fall, where deep-sleep's per-tick reboot cost would
+// otherwise dominate the whole stillness window.
+void lightSleepTick(uint32_t duration_ms) {
+    esp_sleep_enable_timer_wakeup(static_cast<uint64_t>(duration_ms) * 1000ULL);
+    esp_light_sleep_start();
+}
+
+// Drains an in-progress SOS send before the caller sleeps again.
+void drainSending() {
+    while (sos_controller.state() == SosState::kSending) {
+        sos_controller.update(false, false, button.pressed(), millis());
+    }
+}
+
 void setup() {
     Serial.begin(115200);
     Serial1.begin(115200, SERIAL_8N1, /*rx=*/16, /*tx=*/17);
@@ -99,12 +116,21 @@ void setup() {
         }
     }
 
-    bool button_pressed = button.pressed();
-    sos_controller.update(fall_detected, heat_detected, button_pressed, millis());
+    sos_controller.update(fall_detected, heat_detected, button.pressed(), millis());
+    drainSending();
 
-    // Drain any in-progress SOS send before sleeping again.
-    while (sos_controller.state() == SosState::kSending) {
-        sos_controller.update(false, false, button.pressed(), millis());
+    // Keep confirming a suspected fall with cheap, instant-wake light-sleep
+    // ticks instead of returning to deep sleep, which would pay a full
+    // BMI270 re-init on every poll during the stillness window.
+    uint32_t poll_ms = power_scheduler.nextSleepDurationMs(WakeReason::kImuInterrupt);
+    while (fall_detector.isTrackingImpact()) {
+        lightSleepTick(poll_ms);
+        bool tracking_fall_detected = false;
+        if (imu.readSample(imu_sample)) {
+            tracking_fall_detected = fall_detector.update(imu_sample);
+        }
+        sos_controller.update(tracking_fall_detected, false, button.pressed(), millis());
+        drainSending();
     }
 
     uint32_t sleep_ms = power_scheduler.nextSleepDurationMs(reason);

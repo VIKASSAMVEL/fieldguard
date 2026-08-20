@@ -61,11 +61,31 @@ void test_impact_then_stillness_same_orientation_does_not_trigger() {
     TEST_ASSERT_FALSE(triggered);
 }
 
+void test_is_tracking_impact_reflects_state_lifecycle() {
+    Config cfg = make_config();
+    FallDetector detector(cfg);
+
+    TEST_ASSERT_FALSE(detector.isTrackingImpact());
+    detector.update(sample(0.0f, 0.0f, 1.0f, 0));
+    TEST_ASSERT_FALSE(detector.isTrackingImpact());
+
+    detector.update(sample(3.0f, 0.0f, 0.5f, 1000));
+    TEST_ASSERT_TRUE(detector.isTrackingImpact());
+
+    detector.update(sample(1.0f, 0.0f, 0.0f, 1200));
+    TEST_ASSERT_TRUE(detector.isTrackingImpact());
+    detector.update(sample(1.0f, 0.0f, 0.0f, 2500));
+    TEST_ASSERT_TRUE(detector.isTrackingImpact());
+    detector.update(sample(1.0f, 0.0f, 0.0f, 3300));
+    TEST_ASSERT_FALSE(detector.isTrackingImpact());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_steady_rest_never_triggers_fall);
     RUN_TEST(test_impact_then_stillness_with_large_tilt_change_triggers_fall);
     RUN_TEST(test_impact_followed_by_continued_movement_does_not_trigger);
     RUN_TEST(test_impact_then_stillness_same_orientation_does_not_trigger);
+    RUN_TEST(test_is_tracking_impact_reflects_state_lifecycle);
     return UNITY_END();
 }

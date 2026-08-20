@@ -9,6 +9,11 @@ public:
     explicit FallDetector(const Config& config);
     bool update(const ImuSample& sample);
 
+    // True while an impact spike is being confirmed against the stillness
+    // window. Callers can use this to keep polling the IMU frequently
+    // (e.g. via light sleep) instead of returning to a long idle sleep.
+    bool isTrackingImpact() const { return state_ == State::kImpactDetected; }
+
 private:
     enum class State { kNormal, kImpactDetected };
 
