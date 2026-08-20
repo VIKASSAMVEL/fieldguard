@@ -8,8 +8,11 @@ namespace fieldguard {
 class HeatStressEstimator {
 public:
     explicit HeatStressEstimator(const Config& config);
+    // hr_valid should be false when there was no usable PPG reading (e.g.
+    // no wrist contact) for this sample; such samples contribute to the
+    // WBGT/skin-temp average as usual but are excluded from the HR average.
     bool update(float ambient_temp_c, float humidity_pct, float skin_temp_c,
-                float heart_rate_bpm, uint32_t timestamp_ms);
+                float heart_rate_bpm, uint32_t timestamp_ms, bool hr_valid = true);
     void reset();
 
 private:
@@ -17,6 +20,7 @@ private:
         float wbgt_c;
         float skin_temp_c;
         float hr_bpm;
+        bool hr_valid;
         uint32_t timestamp_ms;
     };
 

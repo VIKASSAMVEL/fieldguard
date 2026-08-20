@@ -25,9 +25,9 @@ float HeatStressEstimator::computeWbgt(float ambient_temp_c, float humidity_pct,
 
 bool HeatStressEstimator::update(float ambient_temp_c, float humidity_pct,
                                   float skin_temp_c, float heart_rate_bpm,
-                                  uint32_t timestamp_ms) {
+                                  uint32_t timestamp_ms, bool hr_valid) {
     Sample s{computeWbgt(ambient_temp_c, humidity_pct, skin_temp_c), skin_temp_c,
-             heart_rate_bpm, timestamp_ms};
+             heart_rate_bpm, hr_valid, timestamp_ms};
 
     if (count_ == kMaxSamples) {
         std::memmove(&buffer_[0], &buffer_[1], sizeof(Sample) * (kMaxSamples - 1));
@@ -48,18 +48,21 @@ bool HeatStressEstimator::update(float ambient_temp_c, float humidity_pct,
     if (span < config_.heat_averaging_window_ms) return false;
 
     float sum_wbgt = 0.0f, sum_skin = 0.0f, sum_hr = 0.0f;
+    size_t hr_count = 0;
     for (size_t i = 0; i < count_; i++) {
         sum_wbgt += buffer_[i].wbgt_c;
         sum_skin += buffer_[i].skin_temp_c;
-        sum_hr += buffer_[i].hr_bpm;
+        if (buffer_[i].hr_valid) {
+            sum_hr += buffer_[i].hr_bpm;
+            hr_count++;
+        }
     }
     float avg_wbgt = sum_wbgt / count_;
     float avg_skin = sum_skin / count_;
-    float avg_hr = sum_hr / count_;
 
     return avg_wbgt >= config_.heat_wbgt_threshold_c ||
            avg_skin >= config_.heat_skin_temp_threshold_c ||
-           avg_hr >= config_.heat_hr_threshold_bpm;
+           (hr_count > 0 && (sum_hr / hr_count) >= config_.heat_hr_threshold_bpm);
 }
 
 }  // namespace fieldguard

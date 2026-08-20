@@ -112,7 +112,7 @@ void setup() {
         if (ambient.valid && skin.valid) {
             heat_detected = heat_estimator.update(ambient.temperature_c, ambient.humidity_pct,
                                                     skin.temperature_c, ppg.heart_rate_bpm,
-                                                    millis());
+                                                    millis(), ppg.valid);
         }
     }
 

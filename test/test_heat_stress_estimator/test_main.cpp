@@ -47,11 +47,40 @@ void test_alert_resets_after_reset_call() {
     TEST_ASSERT_FALSE(est.update(38.0f, 85.0f, 39.5f, 130.0f, t));
 }
 
+void test_invalid_hr_samples_excluded_from_average_and_dont_falsely_trigger() {
+    Config cfg;
+    HeatStressEstimator est(cfg);
+    uint32_t t = 0;
+    bool alerted = false;
+    // Mild WBGT/skin temp, and a wildly high HR that would trip the HR
+    // threshold on its own -- but every sample marks HR as invalid (no
+    // wrist contact), so it must never factor into the alert decision.
+    for (int i = 0; i < 12; i++) {
+        alerted = est.update(25.0f, 40.0f, 33.0f, 999.0f, t, /*hr_valid=*/false);
+        t += 5000;
+    }
+    TEST_ASSERT_FALSE(alerted);
+}
+
+void test_valid_hr_samples_still_trigger_alert() {
+    Config cfg;
+    HeatStressEstimator est(cfg);
+    uint32_t t = 0;
+    bool alerted = false;
+    for (int i = 0; i < 12; i++) {
+        alerted = est.update(25.0f, 40.0f, 33.0f, 150.0f, t, /*hr_valid=*/true);
+        t += 5000;
+    }
+    TEST_ASSERT_TRUE(alerted);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_no_alert_before_window_fills);
     RUN_TEST(test_no_alert_when_conditions_stay_mild);
     RUN_TEST(test_alert_once_averaged_skin_temp_and_window_cross_threshold);
     RUN_TEST(test_alert_resets_after_reset_call);
+    RUN_TEST(test_invalid_hr_samples_excluded_from_average_and_dont_falsely_trigger);
+    RUN_TEST(test_valid_hr_samples_still_trigger_alert);
     return UNITY_END();
 }
