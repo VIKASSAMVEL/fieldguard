@@ -76,7 +76,7 @@ void SosController::driveSending(uint32_t now_ms) {
 
     bool has_network = modem_.waitForNetwork(config_.sos_gnss_fix_timeout_ms);
     GnssFix fix = has_network ? modem_.getGnssFix(config_.sos_gnss_fix_timeout_ms)
-                               : GnssFix{0.0, 0.0, false};
+                               : GnssFix();
 
     BatteryStatus battery = power_.read();
     char message[128];

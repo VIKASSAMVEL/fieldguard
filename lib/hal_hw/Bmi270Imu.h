@@ -1,5 +1,5 @@
 #pragma once
-#include <Adafruit_BMI270.h>
+#include <SparkFun_BMI270_Arduino_Library.h>
 #include "IImu.h"
 
 namespace fieldguard {
@@ -10,7 +10,7 @@ public:
     bool readSample(ImuSample& out) override;
 
 private:
-    Adafruit_BMI270 bmi_;
+    BMI270 bmi_;
 };
 
 }  // namespace fieldguard
