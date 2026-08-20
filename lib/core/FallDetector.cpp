@@ -29,12 +29,15 @@ bool FallDetector::update(const ImuSample& sample) {
     float tilt = verticalTiltDeg(sample);
 
     if (state_ == State::kNormal) {
-        baseline_tilt_deg_ = tilt;
         if (mag >= config_.fall_accel_threshold_g) {
+            // Keep the last pre-impact baseline tilt; this sample's tilt is
+            // already the impact orientation, not a resting one.
             state_ = State::kImpactDetected;
             impact_time_ms_ = sample.timestamp_ms;
             stillness_started_ = false;
+            return false;
         }
+        baseline_tilt_deg_ = tilt;
         return false;
     }
 

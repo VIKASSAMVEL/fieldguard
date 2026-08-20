@@ -95,6 +95,7 @@ void SosController::driveSending(uint32_t now_ms) {
         modem_.powerOff();
         cooldown_until_ms_ = now_ms + config_.sos_cooldown_ms;
         state_ = SosState::kCooldown;
+        led_.setPattern(LedPattern::kIdleBlink);
         return;
     }
     retryOrFallback(now_ms);
@@ -107,6 +108,7 @@ void SosController::retryOrFallback(uint32_t now_ms) {
         modem_.powerOff();
         cooldown_until_ms_ = now_ms + config_.sos_cooldown_ms;
         state_ = SosState::kCooldown;
+        led_.setPattern(LedPattern::kIdleBlink);
     }
     // Otherwise stay in kSending; the next update() call (spaced by the
     // app layer's duty cycle) retries the send.
