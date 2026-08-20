@@ -1,5 +1,6 @@
 #pragma once
 #include <Arduino.h>
+#include <cstddef>
 #include "ICellularModem.h"
 
 namespace fieldguard {
@@ -19,12 +20,19 @@ public:
     bool makeVoiceCall(const char* number) override;
 
 private:
+    // Fixed-size scratch buffer for AT responses, avoiding Arduino String's
+    // heap churn on a long-running embedded device. AT response lines from
+    // the A76XX series are short; this comfortably covers them.
+    static constexpr size_t kResponseBufSize = 160;
+
     HardwareSerial& serial_;
     int power_enable_pin_;
+    char response_[kResponseBufSize];
 
-    // Sends an AT command and waits up to timeout_ms for a line containing
-    // `expect` (e.g. "OK"). Returns the last response line read.
-    String sendCommand(const String& command, const char* expect, uint32_t timeout_ms);
+    // Sends an AT command and reads into response_ until it contains
+    // `expect` (e.g. "OK") or timeout_ms elapses. Returns whether `expect`
+    // was found. response_ holds whatever was read either way.
+    bool sendCommand(const char* command, const char* expect, uint32_t timeout_ms);
 };
 
 }  // namespace fieldguard
