@@ -74,7 +74,7 @@ void SosController::enterSending() {
 void SosController::driveSending(uint32_t now_ms) {
     led_.setPattern(LedPattern::kSending);
 
-    bool has_network = modem_.waitForNetwork(config_.sos_gnss_fix_timeout_ms);
+    bool has_network = modem_.waitForNetwork(config_.sos_network_wait_timeout_ms);
     GnssFix fix = has_network ? modem_.getGnssFix(config_.sos_gnss_fix_timeout_ms)
                                : GnssFix();
 
@@ -99,6 +99,24 @@ void SosController::driveSending(uint32_t now_ms) {
         return;
     }
     retryOrFallback(now_ms);
+}
+
+BatteryStatus SosController::checkLowBattery() {
+    BatteryStatus battery = power_.read();
+
+    if (battery.low && !low_battery_alert_sent_ && state_ == SosState::kNormal) {
+        char message[64];
+        std::snprintf(message, sizeof(message), "FieldGuard: battery low (%.0f%%)",
+                       battery.percentage);
+        modem_.powerOn();
+        modem_.sendSms(config_.sos_primary_contact, message);
+        modem_.powerOff();
+        low_battery_alert_sent_ = true;
+    } else if (!battery.low && low_battery_alert_sent_ &&
+               battery.percentage >= config_.low_battery_recovery_pct) {
+        low_battery_alert_sent_ = false;
+    }
+    return battery;
 }
 
 void SosController::retryOrFallback(uint32_t now_ms) {

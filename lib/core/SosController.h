@@ -20,6 +20,47 @@ public:
                 uint32_t now_ms);
     SosState state() const { return state_; }
 
+    // Sends a one-shot "battery low" SMS the first time the battery reads
+    // low while idle (never interrupts an in-progress SOS), then suppresses
+    // further alerts until the battery recovers past the config hysteresis
+    // margin. Returns the current reading so callers (e.g. PowerScheduler)
+    // can also react to it without a second ADC read. Call once per duty
+    // cycle from the app layer.
+    BatteryStatus checkLowBattery();
+
+    // Plain-data snapshot of the state machine. ESP32 deep sleep does not
+    // retain ordinary RAM, so the app layer copies this into RTC memory
+    // before sleeping and restores it on wake -- otherwise cooldown/debounce
+    // timers and the low-battery one-shot latch would silently reset on
+    // every deep-sleep cycle.
+    struct PersistedState {
+        SosState state = SosState::kNormal;
+        SosEvent pending_event = SosEvent::kManual;
+        uint32_t suspect_since_ms = 0;
+        uint32_t cooldown_until_ms = 0;
+        uint8_t sms_attempts = 0;
+        bool low_battery_alert_sent = false;
+    };
+
+    PersistedState getState() const {
+        PersistedState s;
+        s.state = state_;
+        s.pending_event = pending_event_;
+        s.suspect_since_ms = suspect_since_ms_;
+        s.cooldown_until_ms = cooldown_until_ms_;
+        s.sms_attempts = sms_attempts_;
+        s.low_battery_alert_sent = low_battery_alert_sent_;
+        return s;
+    }
+    void setState(const PersistedState& s) {
+        state_ = s.state;
+        pending_event_ = s.pending_event;
+        suspect_since_ms_ = s.suspect_since_ms;
+        cooldown_until_ms_ = s.cooldown_until_ms;
+        sms_attempts_ = s.sms_attempts;
+        low_battery_alert_sent_ = s.low_battery_alert_sent;
+    }
+
 private:
     const Config& config_;
     ICellularModem& modem_;
@@ -32,6 +73,7 @@ private:
     uint32_t suspect_since_ms_ = 0;
     uint32_t cooldown_until_ms_ = 0;
     uint8_t sms_attempts_ = 0;
+    bool low_battery_alert_sent_ = false;
 
     void enterSending();
     void driveSending(uint32_t now_ms);

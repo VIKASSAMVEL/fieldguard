@@ -80,6 +80,29 @@ void test_is_tracking_impact_reflects_state_lifecycle() {
     TEST_ASSERT_FALSE(detector.isTrackingImpact());
 }
 
+// Simulates a deep-sleep reboot: capture state, throw the object away, and
+// resume tracking on a brand new instance built from the saved snapshot.
+void test_get_set_state_resumes_impact_tracking_across_a_fresh_instance() {
+    Config cfg = make_config();
+    FallDetector before(cfg);
+
+    TEST_ASSERT_FALSE(before.update(sample(0.0f, 0.0f, 1.0f, 0)));
+    TEST_ASSERT_FALSE(before.update(sample(3.0f, 0.0f, 0.5f, 1000)));
+    TEST_ASSERT_TRUE(before.isTrackingImpact());
+
+    FallDetector::PersistedState saved = before.getState();
+
+    FallDetector after(cfg);
+    TEST_ASSERT_FALSE(after.isTrackingImpact());
+    after.setState(saved);
+    TEST_ASSERT_TRUE(after.isTrackingImpact());
+
+    // Continue the same fall sequence on the restored instance.
+    TEST_ASSERT_FALSE(after.update(sample(1.0f, 0.0f, 0.0f, 1200)));
+    TEST_ASSERT_FALSE(after.update(sample(1.0f, 0.0f, 0.0f, 2500)));
+    TEST_ASSERT_TRUE(after.update(sample(1.0f, 0.0f, 0.0f, 3300)));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_steady_rest_never_triggers_fall);
@@ -87,5 +110,6 @@ int main() {
     RUN_TEST(test_impact_followed_by_continued_movement_does_not_trigger);
     RUN_TEST(test_impact_then_stillness_same_orientation_does_not_trigger);
     RUN_TEST(test_is_tracking_impact_reflects_state_lifecycle);
+    RUN_TEST(test_get_set_state_resumes_impact_tracking_across_a_fresh_instance);
     return UNITY_END();
 }

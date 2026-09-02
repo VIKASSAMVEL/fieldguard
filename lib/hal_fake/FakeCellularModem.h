@@ -9,8 +9,14 @@ class FakeCellularModem : public ICellularModem {
 public:
     bool powerOn() override { power_on_count++; return true; }
     void powerOff() override { power_off_count++; }
-    bool waitForNetwork(uint32_t) override { return network_available; }
-    GnssFix getGnssFix(uint32_t) override { return gnss_fix; }
+    bool waitForNetwork(uint32_t timeout_ms) override {
+        last_network_wait_timeout_ms = timeout_ms;
+        return network_available;
+    }
+    GnssFix getGnssFix(uint32_t timeout_ms) override {
+        last_gnss_fix_timeout_ms = timeout_ms;
+        return gnss_fix;
+    }
 
     SmsResult sendSms(const char* number, const char* message) override {
         sms_recipients.push_back(std::string(number));
@@ -36,6 +42,8 @@ public:
     std::string voice_call_number;
     int power_on_count = 0;
     int power_off_count = 0;
+    uint32_t last_network_wait_timeout_ms = 0;
+    uint32_t last_gnss_fix_timeout_ms = 0;
 };
 
 }  // namespace fieldguard

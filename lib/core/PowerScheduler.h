@@ -9,7 +9,10 @@ enum class WakeReason { kTimer, kImuInterrupt, kSosButton };
 class PowerScheduler {
 public:
     explicit PowerScheduler(const Config& config);
-    uint32_t nextSleepDurationMs(WakeReason reason) const;
+    // When low_battery is true, the timer/IMU intervals are stretched by
+    // Config::low_battery_sample_interval_multiplier to extend runtime; SOS
+    // button wake stays immediate regardless.
+    uint32_t nextSleepDurationMs(WakeReason reason, bool low_battery = false) const;
     bool needsFullSensorRead(WakeReason reason) const;
 
 private:

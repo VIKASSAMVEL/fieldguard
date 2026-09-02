@@ -74,6 +74,32 @@ void test_valid_hr_samples_still_trigger_alert() {
     TEST_ASSERT_TRUE(alerted);
 }
 
+// Simulates a deep-sleep reboot mid-averaging-window: without persisting
+// getState()/setState() across it, a fresh estimator would never see enough
+// samples to span the averaging window, since each ~5s duty cycle would
+// start the buffer over from empty.
+void test_get_set_state_resumes_averaging_window_across_a_fresh_instance() {
+    Config cfg;
+    HeatStressEstimator before(cfg);
+    uint32_t t = 0;
+    for (int i = 0; i < 6; i++) {
+        TEST_ASSERT_FALSE(before.update(38.0f, 85.0f, 39.5f, 130.0f, t));
+        t += 5000;
+    }
+
+    HeatStressEstimator::PersistedState saved = before.getState();
+
+    HeatStressEstimator after(cfg);
+    after.setState(saved);
+
+    bool alerted = false;
+    for (int i = 0; i < 6; i++) {
+        alerted = after.update(38.0f, 85.0f, 39.5f, 130.0f, t);
+        t += 5000;
+    }
+    TEST_ASSERT_TRUE(alerted);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_no_alert_before_window_fills);
@@ -82,5 +108,6 @@ int main() {
     RUN_TEST(test_alert_resets_after_reset_call);
     RUN_TEST(test_invalid_hr_samples_excluded_from_average_and_dont_falsely_trigger);
     RUN_TEST(test_valid_hr_samples_still_trigger_alert);
+    RUN_TEST(test_get_set_state_resumes_averaging_window_across_a_fresh_instance);
     return UNITY_END();
 }

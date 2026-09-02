@@ -50,6 +50,30 @@ AdcPowerSource battery(pins::kBatteryAdc, /*divider_ratio=*/2.0f,
 
 SosController sos_controller(config, modem, led, haptic, battery);
 
+// Deep sleep powers off ordinary RAM, so every global above is reconstructed
+// from scratch on each deep-sleep wake. RTC memory is the only region that
+// survives deep sleep (it's only reset on power-on), so the state each core
+// module actually needs to resume correctly -- fall/impact tracking, the
+// heat-stress averaging window, and the SOS cooldown/debounce timers -- is
+// snapshotted here right before sleeping and restored right after waking.
+// Declaring these with an initializer applies it exactly once, at first
+// power-on; deep-sleep wakes leave the prior contents untouched.
+RTC_DATA_ATTR FallDetector::PersistedState rtc_fall_state;
+RTC_DATA_ATTR HeatStressEstimator::PersistedState rtc_heat_state;
+RTC_DATA_ATTR SosController::PersistedState rtc_sos_state;
+
+void restorePersistedState() {
+    fall_detector.setState(rtc_fall_state);
+    heat_estimator.setState(rtc_heat_state);
+    sos_controller.setState(rtc_sos_state);
+}
+
+void savePersistedState() {
+    rtc_fall_state = fall_detector.getState();
+    rtc_heat_state = heat_estimator.getState();
+    rtc_sos_state = sos_controller.getState();
+}
+
 WakeReason currentWakeReason() {
     esp_sleep_wakeup_cause_t cause = esp_sleep_get_wakeup_cause();
     switch (cause) {
@@ -60,6 +84,7 @@ WakeReason currentWakeReason() {
 }
 
 void enterDeepSleep(uint32_t duration_ms) {
+    savePersistedState();
     if (duration_ms > 0) {
         esp_sleep_enable_timer_wakeup(static_cast<uint64_t>(duration_ms) * 1000ULL);
     }
@@ -72,7 +97,8 @@ void enterDeepSleep(uint32_t duration_ms) {
 // polling the IMU across a light-sleep tick costs nothing beyond the tick
 // itself -- no BMI270 re-init, no ESP32-S3 reboot. Used only while actively
 // confirming a suspected fall, where deep-sleep's per-tick reboot cost would
-// otherwise dominate the whole stillness window.
+// otherwise dominate the whole stillness window. No RTC save/restore needed
+// here: light sleep never leaves this invocation of setup().
 void lightSleepTick(uint32_t duration_ms) {
     esp_sleep_enable_timer_wakeup(static_cast<uint64_t>(duration_ms) * 1000ULL);
     esp_light_sleep_start();
@@ -85,6 +111,28 @@ void drainSending() {
     }
 }
 
+// A single degraded/noisy I2C read must not blacklist a sensor for the
+// whole cycle: retry once before falling back to "unavailable" for this
+// cycle's fall/heat evaluation, per the design's sensor-failure policy.
+bool readImuWithRetry(ImuSample& out) {
+    return imu.readSample(out) || imu.readSample(out);
+}
+
+AmbientSample readAmbientWithRetry() {
+    AmbientSample s = ambient_sensor.read();
+    return s.valid ? s : ambient_sensor.read();
+}
+
+SkinTempSample readSkinWithRetry() {
+    SkinTempSample s = skin_sensor.read();
+    return s.valid ? s : skin_sensor.read();
+}
+
+PpgSample readPpgWithRetry() {
+    PpgSample s = ppg_sensor.read();
+    return s.valid ? s : ppg_sensor.read();
+}
+
 void setup() {
     Serial.begin(115200);
     Serial1.begin(115200, SERIAL_8N1, /*rx=*/16, /*tx=*/17);
@@ -95,20 +143,22 @@ void setup() {
     skin_sensor.begin();
     ppg_sensor.begin();
 
+    restorePersistedState();
+
     WakeReason reason = currentWakeReason();
     bool full_read = power_scheduler.needsFullSensorRead(reason);
 
     ImuSample imu_sample;
     bool fall_detected = false;
-    if (imu.readSample(imu_sample)) {
+    if (readImuWithRetry(imu_sample)) {
         fall_detected = fall_detector.update(imu_sample);
     }
 
     bool heat_detected = false;
     if (full_read) {
-        AmbientSample ambient = ambient_sensor.read();
-        SkinTempSample skin = skin_sensor.read();
-        PpgSample ppg = ppg_sensor.read();
+        AmbientSample ambient = readAmbientWithRetry();
+        SkinTempSample skin = readSkinWithRetry();
+        PpgSample ppg = readPpgWithRetry();
         if (ambient.valid && skin.valid) {
             heat_detected = heat_estimator.update(ambient.temperature_c, ambient.humidity_pct,
                                                     skin.temperature_c, ppg.heart_rate_bpm,
@@ -126,14 +176,18 @@ void setup() {
     while (fall_detector.isTrackingImpact()) {
         lightSleepTick(poll_ms);
         bool tracking_fall_detected = false;
-        if (imu.readSample(imu_sample)) {
+        if (readImuWithRetry(imu_sample)) {
             tracking_fall_detected = fall_detector.update(imu_sample);
         }
         sos_controller.update(tracking_fall_detected, false, button.pressed(), millis());
         drainSending();
     }
 
-    uint32_t sleep_ms = power_scheduler.nextSleepDurationMs(reason);
+    // One-shot low-battery notice and reduced sampling cadence; never
+    // suppresses fall/heat/manual SOS behavior above.
+    BatteryStatus battery_status = sos_controller.checkLowBattery();
+
+    uint32_t sleep_ms = power_scheduler.nextSleepDurationMs(reason, battery_status.low);
     enterDeepSleep(sleep_ms);
 }
 

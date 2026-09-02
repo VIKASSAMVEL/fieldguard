@@ -24,11 +24,21 @@ struct Config {
     uint32_t sos_suspect_debounce_ms = 3000;
     uint32_t sos_cooldown_ms = 300000;
     uint8_t sos_sms_retry_limit = 3;
+    // Network registration and GNSS fix have independent budgets so a slow
+    // fix can't silently double the time spent waiting on the network too.
+    uint32_t sos_network_wait_timeout_ms = 15000;
     uint32_t sos_gnss_fix_timeout_ms = 30000;
     const char* sos_primary_contact = "+910000000000";
 
     // Battery
     float low_battery_threshold_pct = 15.0f;
+    // Battery must recover above this (with margin over the threshold above)
+    // before another low-battery alert can be sent, so the one-shot alert
+    // doesn't re-arm on every reading while hovering near the threshold.
+    float low_battery_recovery_pct = 25.0f;
+    // Ambient/IMU sample intervals are multiplied by this while the battery
+    // is low, trading sensing cadence for runtime; SOS behavior is unaffected.
+    float low_battery_sample_interval_multiplier = 3.0f;
 };
 
 }  // namespace fieldguard

@@ -14,9 +14,39 @@ public:
     // (e.g. via light sleep) instead of returning to a long idle sleep.
     bool isTrackingImpact() const { return state_ == State::kImpactDetected; }
 
-private:
     enum class State { kNormal, kImpactDetected };
 
+    // Plain-data snapshot of everything update() needs to resume correctly.
+    // ESP32 deep sleep does not retain ordinary RAM, so the app layer copies
+    // this into RTC memory before sleeping and restores it on wake --
+    // otherwise a freshly-constructed FallDetector would silently drop
+    // in-progress impact/stillness tracking on every deep-sleep cycle.
+    struct PersistedState {
+        State state = State::kNormal;
+        float baseline_tilt_deg = 0.0f;
+        uint32_t impact_time_ms = 0;
+        bool stillness_started = false;
+        uint32_t stillness_start_ms = 0;
+    };
+
+    PersistedState getState() const {
+        PersistedState s;
+        s.state = state_;
+        s.baseline_tilt_deg = baseline_tilt_deg_;
+        s.impact_time_ms = impact_time_ms_;
+        s.stillness_started = stillness_started_;
+        s.stillness_start_ms = stillness_start_ms_;
+        return s;
+    }
+    void setState(const PersistedState& s) {
+        state_ = s.state;
+        baseline_tilt_deg_ = s.baseline_tilt_deg;
+        impact_time_ms_ = s.impact_time_ms;
+        stillness_started_ = s.stillness_started;
+        stillness_start_ms_ = s.stillness_start_ms;
+    }
+
+private:
     const Config& config_;
     State state_ = State::kNormal;
     float baseline_tilt_deg_ = 0.0f;
