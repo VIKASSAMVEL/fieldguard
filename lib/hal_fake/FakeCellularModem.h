@@ -7,7 +7,10 @@ namespace fieldguard {
 
 class FakeCellularModem : public ICellularModem {
 public:
-    bool powerOn() override { power_on_count++; return true; }
+    bool powerOn() override {
+        power_on_count++;
+        return true;
+    }
     void powerOff() override { power_off_count++; }
     bool waitForNetwork(uint32_t timeout_ms) override {
         last_network_wait_timeout_ms = timeout_ms;

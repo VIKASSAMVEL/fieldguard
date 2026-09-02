@@ -36,7 +36,9 @@ void test_fake_led_tracks_last_pattern() {
     TEST_ASSERT_TRUE(led.last_pattern == LedPattern::kAlert);
 }
 
-void setup() { UNITY_BEGIN(); }
+void setup() {
+    UNITY_BEGIN();
+}
 
 int main() {
     UNITY_BEGIN();

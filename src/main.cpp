@@ -25,8 +25,8 @@ using namespace fieldguard;
 // Pin numbers are placeholders for the ESP32-S3-DevKitC-1 dev board and
 // must be confirmed against the actual wiring once hardware arrives.
 namespace pins {
-constexpr int kImuInterrupt = 4;   // RTC-capable GPIO, BMI270 INT1
-constexpr int kSosButton = 5;      // RTC-capable GPIO, active-low
+constexpr int kImuInterrupt = 4;  // RTC-capable GPIO, BMI270 INT1
+constexpr int kSosButton = 5;     // RTC-capable GPIO, active-low
 constexpr int kLed = 6;
 constexpr int kBuzzer = 7;
 constexpr int kVibrator = 8;
@@ -47,8 +47,7 @@ A7670eCellularModem modem(Serial1, pins::kModemPowerEnable);
 GpioLed led(pins::kLed);
 GpioButton button(pins::kSosButton);
 GpioHaptic haptic(pins::kBuzzer, pins::kVibrator);
-AdcPowerSource battery(pins::kBatteryAdc, /*divider_ratio=*/2.0f,
-                        config.low_battery_threshold_pct);
+AdcPowerSource battery(pins::kBatteryAdc, /*divider_ratio=*/2.0f, config.low_battery_threshold_pct);
 
 SosController sos_controller(config, modem, led, haptic, battery);
 
@@ -200,9 +199,9 @@ void setup() {
             Serial.println("[FieldGuard] ambient/skin sensor degraded this cycle");
         }
         if (ambient.valid && skin.valid) {
-            heat_detected = heat_estimator.update(ambient.temperature_c, ambient.humidity_pct,
-                                                    skin.temperature_c, ppg.heart_rate_bpm,
-                                                    millis(), ppg.valid);
+            heat_detected =
+                heat_estimator.update(ambient.temperature_c, ambient.humidity_pct,
+                                      skin.temperature_c, ppg.heart_rate_bpm, millis(), ppg.valid);
         }
     }
     esp_task_wdt_reset();

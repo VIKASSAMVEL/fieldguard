@@ -13,11 +13,10 @@ enum class SosEvent { kFall, kHeat, kManual };
 
 class SosController {
 public:
-    SosController(const Config& config, ICellularModem& modem, ILed& led,
-                  IHapticFeedback& haptic, IPowerSource& power);
+    SosController(const Config& config, ICellularModem& modem, ILed& led, IHapticFeedback& haptic,
+                  IPowerSource& power);
 
-    void update(bool fall_detected, bool heat_detected, bool button_pressed,
-                uint32_t now_ms);
+    void update(bool fall_detected, bool heat_detected, bool button_pressed, uint32_t now_ms);
     SosState state() const { return state_; }
 
     // Sends a one-shot "battery low" SMS the first time the battery reads

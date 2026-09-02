@@ -3,11 +3,15 @@
 
 using namespace fieldguard;
 
-Config make_config() { return Config{}; }
+Config make_config() {
+    return Config{};
+}
 
 ImuSample sample(float ax, float ay, float az, uint32_t t) {
     ImuSample s;
-    s.accel_x_g = ax; s.accel_y_g = ay; s.accel_z_g = az;
+    s.accel_x_g = ax;
+    s.accel_y_g = ay;
+    s.accel_z_g = az;
     s.timestamp_ms = t;
     return s;
 }

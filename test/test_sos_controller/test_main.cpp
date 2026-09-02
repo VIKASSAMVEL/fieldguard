@@ -9,7 +9,10 @@ using namespace fieldguard;
 
 void test_no_event_stays_normal() {
     Config cfg;
-    FakeCellularModem modem; FakeLed led; FakeHapticFeedback haptic; FakePowerSource power;
+    FakeCellularModem modem;
+    FakeLed led;
+    FakeHapticFeedback haptic;
+    FakePowerSource power;
     SosController sos(cfg, modem, led, haptic, power);
 
     sos.update(false, false, false, 0);
@@ -19,7 +22,10 @@ void test_no_event_stays_normal() {
 
 void test_fall_event_debounces_before_alerting() {
     Config cfg;
-    FakeCellularModem modem; FakeLed led; FakeHapticFeedback haptic; FakePowerSource power;
+    FakeCellularModem modem;
+    FakeLed led;
+    FakeHapticFeedback haptic;
+    FakePowerSource power;
     SosController sos(cfg, modem, led, haptic, power);
 
     sos.update(true, false, false, 0);
@@ -34,7 +40,10 @@ void test_fall_event_debounces_before_alerting() {
 
 void test_transient_spike_returns_to_normal_without_alerting() {
     Config cfg;
-    FakeCellularModem modem; FakeLed led; FakeHapticFeedback haptic; FakePowerSource power;
+    FakeCellularModem modem;
+    FakeLed led;
+    FakeHapticFeedback haptic;
+    FakePowerSource power;
     SosController sos(cfg, modem, led, haptic, power);
 
     sos.update(true, false, false, 0);
@@ -46,7 +55,10 @@ void test_transient_spike_returns_to_normal_without_alerting() {
 
 void test_button_press_bypasses_debounce_and_sends_sms_with_location() {
     Config cfg;
-    FakeCellularModem modem; FakeLed led; FakeHapticFeedback haptic; FakePowerSource power;
+    FakeCellularModem modem;
+    FakeLed led;
+    FakeHapticFeedback haptic;
+    FakePowerSource power;
     modem.sms_results.push_back(SmsResult::kSent);
     SosController sos(cfg, modem, led, haptic, power);
 
@@ -62,7 +74,10 @@ void test_button_press_bypasses_debounce_and_sends_sms_with_location() {
 void test_sms_failure_retries_then_falls_back_to_voice_call() {
     Config cfg;
     cfg.sos_sms_retry_limit = 2;
-    FakeCellularModem modem; FakeLed led; FakeHapticFeedback haptic; FakePowerSource power;
+    FakeCellularModem modem;
+    FakeLed led;
+    FakeHapticFeedback haptic;
+    FakePowerSource power;
     modem.sms_results.push_back(SmsResult::kFailed);
     modem.sms_results.push_back(SmsResult::kFailed);
     SosController sos(cfg, modem, led, haptic, power);
@@ -77,7 +92,10 @@ void test_sms_failure_retries_then_falls_back_to_voice_call() {
 
 void test_no_network_sends_sms_without_location() {
     Config cfg;
-    FakeCellularModem modem; FakeLed led; FakeHapticFeedback haptic; FakePowerSource power;
+    FakeCellularModem modem;
+    FakeLed led;
+    FakeHapticFeedback haptic;
+    FakePowerSource power;
     modem.network_available = false;
     modem.gnss_fix.valid = false;
     modem.sms_results.push_back(SmsResult::kSent);
@@ -92,7 +110,10 @@ void test_no_network_sends_sms_without_location() {
 void test_cooldown_blocks_new_alerts_until_expired() {
     Config cfg;
     cfg.sos_cooldown_ms = 1000;
-    FakeCellularModem modem; FakeLed led; FakeHapticFeedback haptic; FakePowerSource power;
+    FakeCellularModem modem;
+    FakeLed led;
+    FakeHapticFeedback haptic;
+    FakePowerSource power;
     modem.sms_results.push_back(SmsResult::kSent);
     SosController sos(cfg, modem, led, haptic, power);
 
@@ -111,7 +132,10 @@ void test_network_wait_and_gnss_fix_use_independent_timeouts() {
     Config cfg;
     cfg.sos_network_wait_timeout_ms = 15000;
     cfg.sos_gnss_fix_timeout_ms = 30000;
-    FakeCellularModem modem; FakeLed led; FakeHapticFeedback haptic; FakePowerSource power;
+    FakeCellularModem modem;
+    FakeLed led;
+    FakeHapticFeedback haptic;
+    FakePowerSource power;
     modem.sms_results.push_back(SmsResult::kSent);
     SosController sos(cfg, modem, led, haptic, power);
 
@@ -124,7 +148,10 @@ void test_network_wait_and_gnss_fix_use_independent_timeouts() {
 
 void test_low_battery_sends_one_shot_alert_and_does_not_resend_while_still_low() {
     Config cfg;
-    FakeCellularModem modem; FakeLed led; FakeHapticFeedback haptic; FakePowerSource power;
+    FakeCellularModem modem;
+    FakeLed led;
+    FakeHapticFeedback haptic;
+    FakePowerSource power;
     power.status = {10.0f, true};
     SosController sos(cfg, modem, led, haptic, power);
 
@@ -143,7 +170,10 @@ void test_low_battery_sends_one_shot_alert_and_does_not_resend_while_still_low()
 void test_low_battery_alert_rearms_after_recovery() {
     Config cfg;
     cfg.low_battery_recovery_pct = 25.0f;
-    FakeCellularModem modem; FakeLed led; FakeHapticFeedback haptic; FakePowerSource power;
+    FakeCellularModem modem;
+    FakeLed led;
+    FakeHapticFeedback haptic;
+    FakePowerSource power;
     power.status = {10.0f, true};
     SosController sos(cfg, modem, led, haptic, power);
 
@@ -162,14 +192,18 @@ void test_low_battery_alert_rearms_after_recovery() {
 
 void test_low_battery_check_does_not_interrupt_an_in_progress_sos() {
     Config cfg;
-    FakeCellularModem modem; FakeLed led; FakeHapticFeedback haptic; FakePowerSource power;
+    FakeCellularModem modem;
+    FakeLed led;
+    FakeHapticFeedback haptic;
+    FakePowerSource power;
     power.status = {10.0f, true};
     modem.sms_results.push_back(SmsResult::kFailed);  // stalls in kSending
     SosController sos(cfg, modem, led, haptic, power);
 
     sos.update(true, false, false, 0);
     sos.update(true, false, false, cfg.sos_suspect_debounce_ms + 100);  // -> kAlert
-    sos.update(true, false, false, cfg.sos_suspect_debounce_ms + 110);  // -> kSending, attempt fails
+    sos.update(true, false, false,
+               cfg.sos_suspect_debounce_ms + 110);  // -> kSending, attempt fails
     TEST_ASSERT_TRUE(sos.state() == SosState::kSending);
 
     sos.checkLowBattery();
@@ -184,7 +218,10 @@ void test_low_battery_check_does_not_interrupt_an_in_progress_sos() {
 void test_get_set_state_resumes_cooldown_across_a_fresh_instance() {
     Config cfg;
     cfg.sos_cooldown_ms = 1000;
-    FakeCellularModem modem; FakeLed led; FakeHapticFeedback haptic; FakePowerSource power;
+    FakeCellularModem modem;
+    FakeLed led;
+    FakeHapticFeedback haptic;
+    FakePowerSource power;
     modem.sms_results.push_back(SmsResult::kSent);
     SosController before(cfg, modem, led, haptic, power);
 

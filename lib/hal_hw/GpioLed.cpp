@@ -3,9 +3,13 @@
 
 namespace fieldguard {
 
-GpioLed::GpioLed(int pin) : pin_(pin) { pinMode(pin_, OUTPUT); }
+GpioLed::GpioLed(int pin) : pin_(pin) {
+    pinMode(pin_, OUTPUT);
+}
 
-void GpioLed::setPattern(LedPattern pattern) { pattern_ = pattern; }
+void GpioLed::setPattern(LedPattern pattern) {
+    pattern_ = pattern;
+}
 
 uint32_t GpioLed::blinkIntervalMs() const {
     switch (pattern_) {

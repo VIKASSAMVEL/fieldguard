@@ -10,7 +10,7 @@ A7670eCellularModem::A7670eCellularModem(HardwareSerial& serial, int power_enabl
 }
 
 bool A7670eCellularModem::sendCommand(const char* command, const char* expect,
-                                       uint32_t timeout_ms) {
+                                      uint32_t timeout_ms) {
     while (serial_.available()) serial_.read();  // flush stale bytes
     serial_.print(command);
     serial_.print("\r\n");

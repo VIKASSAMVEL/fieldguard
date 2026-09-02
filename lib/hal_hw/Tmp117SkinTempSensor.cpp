@@ -2,7 +2,9 @@
 
 namespace fieldguard {
 
-bool Tmp117SkinTempSensor::begin() { return tmp_.begin(); }
+bool Tmp117SkinTempSensor::begin() {
+    return tmp_.begin();
+}
 
 SkinTempSample Tmp117SkinTempSensor::read() {
     sensors_event_t temp;

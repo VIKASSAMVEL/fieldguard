@@ -4,7 +4,7 @@
 namespace fieldguard {
 
 SosController::SosController(const Config& config, ICellularModem& modem, ILed& led,
-                              IHapticFeedback& haptic, IPowerSource& power)
+                             IHapticFeedback& haptic, IPowerSource& power)
     : config_(config), modem_(modem), led_(led), haptic_(haptic), power_(power) {}
 
 const char* SosController::eventLabel() const {
@@ -17,7 +17,7 @@ const char* SosController::eventLabel() const {
 }
 
 void SosController::update(bool fall_detected, bool heat_detected, bool button_pressed,
-                            uint32_t now_ms) {
+                           uint32_t now_ms) {
     switch (state_) {
         case SosState::kNormal: {
             led_.setPattern(LedPattern::kIdleBlink);
@@ -50,9 +50,7 @@ void SosController::update(bool fall_detected, bool heat_detected, bool button_p
             enterSending();
             driveSending(now_ms);
             break;
-        case SosState::kSending:
-            driveSending(now_ms);
-            break;
+        case SosState::kSending: driveSending(now_ms); break;
         case SosState::kCooldown:
             led_.setPattern(LedPattern::kIdleBlink);
             if (now_ms >= cooldown_until_ms_) {
@@ -75,19 +73,17 @@ void SosController::driveSending(uint32_t now_ms) {
     led_.setPattern(LedPattern::kSending);
 
     bool has_network = modem_.waitForNetwork(config_.sos_network_wait_timeout_ms);
-    GnssFix fix = has_network ? modem_.getGnssFix(config_.sos_gnss_fix_timeout_ms)
-                               : GnssFix();
+    GnssFix fix = has_network ? modem_.getGnssFix(config_.sos_gnss_fix_timeout_ms) : GnssFix();
 
     BatteryStatus battery = power_.read();
     char message[128];
     if (fix.valid) {
-        std::snprintf(message, sizeof(message),
-                       "FieldGuard SOS: %s at %.6f,%.6f battery %.0f%%",
-                       eventLabel(), fix.latitude, fix.longitude, battery.percentage);
+        std::snprintf(message, sizeof(message), "FieldGuard SOS: %s at %.6f,%.6f battery %.0f%%",
+                      eventLabel(), fix.latitude, fix.longitude, battery.percentage);
     } else {
         std::snprintf(message, sizeof(message),
-                       "FieldGuard SOS: %s location unavailable battery %.0f%%",
-                       eventLabel(), battery.percentage);
+                      "FieldGuard SOS: %s location unavailable battery %.0f%%", eventLabel(),
+                      battery.percentage);
     }
 
     SmsResult result = modem_.sendSms(config_.sos_primary_contact, message);
@@ -107,7 +103,7 @@ BatteryStatus SosController::checkLowBattery() {
     if (battery.low && !low_battery_alert_sent_ && state_ == SosState::kNormal) {
         char message[64];
         std::snprintf(message, sizeof(message), "FieldGuard: battery low (%.0f%%)",
-                       battery.percentage);
+                      battery.percentage);
         modem_.powerOn();
         modem_.sendSms(config_.sos_primary_contact, message);
         modem_.powerOff();

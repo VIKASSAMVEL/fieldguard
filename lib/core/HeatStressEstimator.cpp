@@ -4,30 +4,32 @@
 
 namespace fieldguard {
 
+// cppcheck-suppress uninitMemberVar -- buffer_ entries past count_ are
+// never read before being written; zero-filling them here would be pure
+// overhead for no correctness benefit.
 HeatStressEstimator::HeatStressEstimator(const Config& config) : config_(config) {}
 
-void HeatStressEstimator::reset() { count_ = 0; }
+void HeatStressEstimator::reset() {
+    count_ = 0;
+}
 
 float HeatStressEstimator::computeWbgt(float ambient_temp_c, float humidity_pct,
-                                        float skin_temp_c) const {
+                                       float skin_temp_c) {
     // Stull (2011) wet-bulb temperature approximation from dry-bulb temp + RH.
     float t = ambient_temp_c;
     float rh = humidity_pct;
-    float wet_bulb =
-        t * std::atan(0.151977f * std::sqrt(rh + 8.313659f)) +
-        std::atan(t + rh) - std::atan(rh - 1.676331f) +
-        0.00391838f * std::pow(rh, 1.5f) * std::atan(0.023101f * rh) -
-        4.686035f;
+    float wet_bulb = t * std::atan(0.151977f * std::sqrt(rh + 8.313659f)) + std::atan(t + rh) -
+                     std::atan(rh - 1.676331f) +
+                     0.00391838f * std::pow(rh, 1.5f) * std::atan(0.023101f * rh) - 4.686035f;
 
     // Per design doc: skin temp stands in for the globe-temperature term.
     return 0.7f * wet_bulb + 0.2f * skin_temp_c + 0.1f * t;
 }
 
-bool HeatStressEstimator::update(float ambient_temp_c, float humidity_pct,
-                                  float skin_temp_c, float heart_rate_bpm,
-                                  uint32_t timestamp_ms, bool hr_valid) {
-    Sample s{computeWbgt(ambient_temp_c, humidity_pct, skin_temp_c), skin_temp_c,
-             heart_rate_bpm, hr_valid, timestamp_ms};
+bool HeatStressEstimator::update(float ambient_temp_c, float humidity_pct, float skin_temp_c,
+                                 float heart_rate_bpm, uint32_t timestamp_ms, bool hr_valid) {
+    Sample s{computeWbgt(ambient_temp_c, humidity_pct, skin_temp_c), skin_temp_c, heart_rate_bpm,
+             hr_valid, timestamp_ms};
 
     if (count_ == kMaxSamples) {
         std::memmove(&buffer_[0], &buffer_[1], sizeof(Sample) * (kMaxSamples - 1));

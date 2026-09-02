@@ -13,7 +13,7 @@ public:
     // Config::low_battery_sample_interval_multiplier to extend runtime; SOS
     // button wake stays immediate regardless.
     uint32_t nextSleepDurationMs(WakeReason reason, bool low_battery = false) const;
-    bool needsFullSensorRead(WakeReason reason) const;
+    static bool needsFullSensorRead(WakeReason reason);
 
 private:
     const Config& config_;

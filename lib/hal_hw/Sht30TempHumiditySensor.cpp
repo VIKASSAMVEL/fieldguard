@@ -3,7 +3,9 @@
 
 namespace fieldguard {
 
-bool Sht30TempHumiditySensor::begin() { return sht_.begin(0x44); }
+bool Sht30TempHumiditySensor::begin() {
+    return sht_.begin(0x44);
+}
 
 AmbientSample Sht30TempHumiditySensor::read() {
     AmbientSample s;

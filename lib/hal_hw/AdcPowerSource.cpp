@@ -4,9 +4,9 @@
 namespace fieldguard {
 
 namespace {
-constexpr float kAdcMaxCounts = 4095.0f;   // ESP32 12-bit ADC
+constexpr float kAdcMaxCounts = 4095.0f;  // ESP32 12-bit ADC
 constexpr float kAdcRefVoltage = 3.3f;
-constexpr float kBatteryFullVoltage = 4.2f;   // typical single-cell Li-ion
+constexpr float kBatteryFullVoltage = 4.2f;  // typical single-cell Li-ion
 constexpr float kBatteryEmptyVoltage = 3.3f;
 }  // namespace
 

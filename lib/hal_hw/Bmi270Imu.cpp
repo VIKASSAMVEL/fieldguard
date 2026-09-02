@@ -3,7 +3,9 @@
 
 namespace fieldguard {
 
-bool Bmi270Imu::begin() { return bmi_.beginI2C() == BMI2_OK; }
+bool Bmi270Imu::begin() {
+    return bmi_.beginI2C() == BMI2_OK;
+}
 
 bool Bmi270Imu::readSample(ImuSample& out) {
     if (bmi_.getSensorData() != BMI2_OK) return false;

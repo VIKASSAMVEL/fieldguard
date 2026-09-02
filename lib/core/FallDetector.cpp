@@ -6,9 +6,8 @@ namespace fieldguard {
 namespace {
 
 float accelMagnitude(const ImuSample& s) {
-    return std::sqrt(s.accel_x_g * s.accel_x_g +
-                      s.accel_y_g * s.accel_y_g +
-                      s.accel_z_g * s.accel_z_g);
+    return std::sqrt(s.accel_x_g * s.accel_x_g + s.accel_y_g * s.accel_y_g +
+                     s.accel_z_g * s.accel_z_g);
 }
 
 float verticalTiltDeg(const ImuSample& s) {

@@ -16,7 +16,7 @@ uint32_t PowerScheduler::nextSleepDurationMs(WakeReason reason, bool low_battery
     return static_cast<uint32_t>(base_ms * config_.low_battery_sample_interval_multiplier);
 }
 
-bool PowerScheduler::needsFullSensorRead(WakeReason reason) const {
+bool PowerScheduler::needsFullSensorRead(WakeReason reason) {
     return reason == WakeReason::kTimer || reason == WakeReason::kSosButton;
 }
 
