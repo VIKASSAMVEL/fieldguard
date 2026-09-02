@@ -11,6 +11,9 @@ struct GnssFix {
 
 enum class SmsResult { kSent, kFailed };
 
+// All timeout_ms-bearing calls block synchronously up to that budget and
+// return a failure/invalid result rather than throwing or hanging past it
+// -- callers on the SOS path rely on this to bound worst-case send latency.
 class ICellularModem {
 public:
     virtual ~ICellularModem() = default;
