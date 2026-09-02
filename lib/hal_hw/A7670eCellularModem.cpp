@@ -19,6 +19,14 @@ bool A7670eCellularModem::sendCommand(const char* command, const char* expect,
     response_[0] = '\0';
     uint32_t start = millis();
     while (millis() - start < timeout_ms) {
+        if (!serial_.available()) {
+            // Yield instead of busy-spinning: on ESP32 a tight loop here
+            // starves the idle task long enough to trip its own watchdog,
+            // which would reset the chip mid-SOS-send -- the one path that
+            // must never self-interrupt.
+            delay(1);
+            continue;
+        }
         while (serial_.available()) {
             if (len + 1 < kResponseBufSize) {
                 response_[len++] = static_cast<char>(serial_.read());

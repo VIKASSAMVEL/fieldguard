@@ -39,6 +39,13 @@ struct Config {
     // Ambient/IMU sample intervals are multiplied by this while the battery
     // is low, trading sensing cadence for runtime; SOS behavior is unaffected.
     float low_battery_sample_interval_multiplier = 3.0f;
+
+    // App-layer hang safety net (ESP32 task watchdog). Must comfortably
+    // exceed the longest single blocking call setup() can make -- the
+    // worst case is one SOS send attempt's network-wait + GNSS-fix budget
+    // (sos_network_wait_timeout_ms + sos_gnss_fix_timeout_ms) -- so it only
+    // fires on a genuine hang (e.g. a stuck I2C bus), not legitimate work.
+    uint32_t watchdog_timeout_s = 60;
 };
 
 }  // namespace fieldguard

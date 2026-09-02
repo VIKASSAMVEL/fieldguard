@@ -1,6 +1,8 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include <esp_sleep.h>
+#include <esp_system.h>
+#include <esp_task_wdt.h>
 
 #include "config.h"
 #include "FallDetector.h"
@@ -74,6 +76,28 @@ void savePersistedState() {
     rtc_sos_state = sos_controller.getState();
 }
 
+// Prints the reset cause on every boot, deep-sleep wakes included -- with no
+// display and no persistent log storage, this line over USB serial is the
+// only field-debugging signal available for diagnosing an unexpected
+// brownout, panic, or watchdog reset after the fact on a bench.
+void logResetReason() {
+    const char* label = "UNKNOWN";
+    switch (esp_reset_reason()) {
+        case ESP_RST_POWERON: label = "POWERON"; break;
+        case ESP_RST_EXT: label = "EXTERNAL"; break;
+        case ESP_RST_SW: label = "SOFTWARE"; break;
+        case ESP_RST_PANIC: label = "PANIC"; break;
+        case ESP_RST_INT_WDT: label = "INTERRUPT_WATCHDOG"; break;
+        case ESP_RST_TASK_WDT: label = "TASK_WATCHDOG"; break;
+        case ESP_RST_WDT: label = "OTHER_WATCHDOG"; break;
+        case ESP_RST_DEEPSLEEP: label = "DEEP_SLEEP_WAKE"; break;
+        case ESP_RST_BROWNOUT: label = "BROWNOUT"; break;
+        case ESP_RST_SDIO: label = "SDIO"; break;
+        default: break;
+    }
+    Serial.printf("[FieldGuard] boot reason: %s\n", label);
+}
+
 WakeReason currentWakeReason() {
     esp_sleep_wakeup_cause_t cause = esp_sleep_get_wakeup_cause();
     switch (cause) {
@@ -135,6 +159,15 @@ PpgSample readPpgWithRetry() {
 
 void setup() {
     Serial.begin(115200);
+    logResetReason();
+
+    // Hang safety net: if anything in this setup() run (a wedged I2C bus, a
+    // modem stuck mid-exchange) fails to return within watchdog_timeout_s,
+    // panic and reboot rather than skipping deep sleep and draining the
+    // battery silently until the device is unresponsive in the field.
+    esp_task_wdt_init(config.watchdog_timeout_s, /*panic=*/true);
+    esp_task_wdt_add(nullptr);
+
     Serial1.begin(115200, SERIAL_8N1, /*rx=*/16, /*tx=*/17);
     Wire.begin();
 
@@ -142,6 +175,7 @@ void setup() {
     ambient_sensor.begin();
     skin_sensor.begin();
     ppg_sensor.begin();
+    esp_task_wdt_reset();
 
     restorePersistedState();
 
@@ -150,8 +184,11 @@ void setup() {
 
     ImuSample imu_sample;
     bool fall_detected = false;
-    if (readImuWithRetry(imu_sample)) {
+    bool imu_ok = readImuWithRetry(imu_sample);
+    if (imu_ok) {
         fall_detected = fall_detector.update(imu_sample);
+    } else {
+        Serial.println("[FieldGuard] IMU read degraded this cycle");
     }
 
     bool heat_detected = false;
@@ -159,15 +196,23 @@ void setup() {
         AmbientSample ambient = readAmbientWithRetry();
         SkinTempSample skin = readSkinWithRetry();
         PpgSample ppg = readPpgWithRetry();
+        if (!ambient.valid || !skin.valid) {
+            Serial.println("[FieldGuard] ambient/skin sensor degraded this cycle");
+        }
         if (ambient.valid && skin.valid) {
             heat_detected = heat_estimator.update(ambient.temperature_c, ambient.humidity_pct,
                                                     skin.temperature_c, ppg.heart_rate_bpm,
                                                     millis(), ppg.valid);
         }
     }
+    esp_task_wdt_reset();
 
+    if (fall_detected || heat_detected) {
+        Serial.printf("[FieldGuard] event: fall=%d heat=%d\n", fall_detected, heat_detected);
+    }
     sos_controller.update(fall_detected, heat_detected, button.pressed(), millis());
     drainSending();
+    esp_task_wdt_reset();
 
     // Keep confirming a suspected fall with cheap, instant-wake light-sleep
     // ticks instead of returning to deep sleep, which would pay a full
@@ -181,13 +226,20 @@ void setup() {
         }
         sos_controller.update(tracking_fall_detected, false, button.pressed(), millis());
         drainSending();
+        esp_task_wdt_reset();
     }
 
     // One-shot low-battery notice and reduced sampling cadence; never
     // suppresses fall/heat/manual SOS behavior above.
     BatteryStatus battery_status = sos_controller.checkLowBattery();
+    if (battery_status.low) {
+        Serial.printf("[FieldGuard] battery low: %.0f%%\n", battery_status.percentage);
+    }
+    esp_task_wdt_reset();
 
     uint32_t sleep_ms = power_scheduler.nextSleepDurationMs(reason, battery_status.low);
+    Serial.printf("[FieldGuard] sleeping %u ms (sos_state=%d)\n", sleep_ms,
+                  static_cast<int>(sos_controller.state()));
     enterDeepSleep(sleep_ms);
 }
 
