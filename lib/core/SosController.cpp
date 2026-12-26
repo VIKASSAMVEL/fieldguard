@@ -42,7 +42,36 @@ void SosController::update(bool fall_detected, bool heat_detected, bool button_p
                 break;
             }
             if (now_ms - suspect_since_ms_ >= config_.sos_suspect_debounce_ms) {
-                state_ = SosState::kAlert;
+                if (config_.sos_enable_pre_alert) {
+                    state_ = SosState::kPreAlert;
+                    pre_alert_since_ms_ = now_ms;
+                    led_.setPattern(LedPattern::kAlert);
+                    haptic_.buzz(250);
+                    haptic_.vibrate(250);
+                    if (ble_ != nullptr) {
+                        char note[128];
+                        std::snprintf(note, sizeof(note),
+                                      "[ALERT:PRE_ALERT] %s | %us Cancel Window Active\n",
+                                      eventLabel(), config_.sos_pre_alert_window_ms / 1000U);
+                        ble_->notify(note);
+                    }
+                } else {
+                    state_ = SosState::kAlert;
+                }
+            }
+            break;
+        }
+        case SosState::kPreAlert: {
+            if (button_pressed) {
+                pending_event_ = SosEvent::kManual;
+                enterSending();
+                driveSending(now_ms);
+                break;
+            }
+            led_.setPattern(LedPattern::kAlert);
+            if (now_ms - pre_alert_since_ms_ >= config_.sos_pre_alert_window_ms) {
+                enterSending();
+                driveSending(now_ms);
             }
             break;
         }
@@ -58,6 +87,32 @@ void SosController::update(bool fall_detected, bool heat_detected, bool button_p
             }
             break;
     }
+}
+
+bool SosController::cancel(const char* source, uint32_t now_ms) {
+    (void)now_ms;
+    if (state_ == SosState::kSuspect || state_ == SosState::kPreAlert ||
+        state_ == SosState::kAlert || state_ == SosState::kSending ||
+        state_ == SosState::kCooldown) {
+        state_ = SosState::kNormal;
+        led_.setPattern(LedPattern::kIdleBlink);
+        if (ble_ != nullptr) {
+            char msg[128];
+            std::snprintf(msg, sizeof(msg),
+                          "[INFO:CANCELLED] Alert aborted via %s. Status NORMAL.\n",
+                          source ? source : "Cancel");
+            ble_->notify(msg);
+        }
+        return true;
+    }
+    return false;
+}
+
+uint32_t SosController::preAlertRemainingMs(uint32_t now_ms) const {
+    if (state_ != SosState::kPreAlert) return 0;
+    uint32_t elapsed = now_ms - pre_alert_since_ms_;
+    if (elapsed >= config_.sos_pre_alert_window_ms) return 0;
+    return config_.sos_pre_alert_window_ms - elapsed;
 }
 
 void SosController::enterSending() {
@@ -88,6 +143,11 @@ void SosController::driveSending(uint32_t now_ms) {
 
     SmsResult result = modem_.sendSms(config_.sos_primary_contact, message);
     if (result == SmsResult::kSent) {
+        if (ble_ != nullptr) {
+            char ble_msg[160];
+            std::snprintf(ble_msg, sizeof(ble_msg), "[ALERT:DISPATCHED] %s\n", message);
+            ble_->notify(ble_msg);
+        }
         modem_.powerOff();
         cooldown_until_ms_ = now_ms + config_.sos_cooldown_ms;
         state_ = SosState::kCooldown;

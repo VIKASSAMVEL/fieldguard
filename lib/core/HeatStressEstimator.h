@@ -5,6 +5,18 @@
 
 namespace fieldguard {
 
+enum class HeatRiskTier { kNormal = 0, kElevatedStrain = 1, kHighWarning = 2, kCriticalAlarm = 3 };
+
+struct HeatEvalResult {
+    bool alert = false;
+    HeatRiskTier tier = HeatRiskTier::kNormal;
+    float psi = 0.0f;
+    float heat_index_c = 0.0f;
+    float wbgt_c = 0.0f;
+    float avg_skin_c = 0.0f;
+    float avg_hr_bpm = 0.0f;
+};
+
 class HeatStressEstimator {
 public:
     explicit HeatStressEstimator(const Config& config);
@@ -13,7 +25,17 @@ public:
     // WBGT/skin-temp average as usual but are excluded from the HR average.
     bool update(float ambient_temp_c, float humidity_pct, float skin_temp_c, float heart_rate_bpm,
                 uint32_t timestamp_ms, bool hr_valid = true);
+
+    // Rich evaluation supporting partial-sensor degradation (e.g., SHT31 offline)
+    // and returning Moran PSI + NOAA Rothfusz Heat Index + multi-tier status.
+    HeatEvalResult updateWithMetrics(float ambient_temp_c, float humidity_pct, float skin_temp_c,
+                                     float heart_rate_bpm, uint32_t timestamp_ms,
+                                     bool hr_valid = true, bool ambient_valid = true,
+                                     bool skin_valid = true);
     void reset();
+
+    static float computeRothfuszHeatIndex(float temp_c, float rh_pct);
+    static float computeMoranPsi(float skin_temp_c, float hr_bpm, bool hr_valid);
 
     static constexpr size_t kMaxSamples = 32;
 

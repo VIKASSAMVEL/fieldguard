@@ -11,20 +11,35 @@
 #include "SosController.h"
 
 #include "Bmi270Imu.h"
+#include "Mpu6050Imu.h"
 #include "Sht30TempHumiditySensor.h"
 #include "Tmp117SkinTempSensor.h"
 #include "Max30102PpgSensor.h"
+#include "Max30100PpgSensor.h"
 #include "A7670eCellularModem.h"
 #include "GpioLed.h"
 #include "GpioButton.h"
 #include "GpioHaptic.h"
 #include "AdcPowerSource.h"
+#include "Esp32BleUartService.h"
 
 using namespace fieldguard;
 
-// Pin numbers are placeholders for the ESP32-S3-DevKitC-1 dev board and
-// must be confirmed against the actual wiring once hardware arrives.
+// Pin numbers configured for Seeed Studio XIAO ESP32-S3 and DevKit
 namespace pins {
+#if defined(XIAO_ESP32S3) || defined(ARDUINO_XIAO_ESP32S3)
+constexpr int kSda = 5;
+constexpr int kScl = 6;
+constexpr int kImuInterrupt = 4;  // RTC-capable GPIO
+constexpr int kSosButton = 3;     // Active-low
+constexpr int kLed = 21;          // Built-in yellow user LED (active-low)
+constexpr int kBuzzer = 7;
+constexpr int kVibrator = 8;
+constexpr int kModemPowerEnable = 9;
+constexpr int kBatteryAdc = 1;
+#else
+constexpr int kSda = 5;
+constexpr int kScl = 6;
 constexpr int kImuInterrupt = 4;  // RTC-capable GPIO, BMI270 INT1
 constexpr int kSosButton = 5;     // RTC-capable GPIO, active-low
 constexpr int kLed = 6;
@@ -32,6 +47,7 @@ constexpr int kBuzzer = 7;
 constexpr int kVibrator = 8;
 constexpr int kModemPowerEnable = 9;
 constexpr int kBatteryAdc = 10;
+#endif
 }  // namespace pins
 
 Config config;
@@ -39,15 +55,22 @@ FallDetector fall_detector(config);
 HeatStressEstimator heat_estimator(config);
 PowerScheduler power_scheduler(config);
 
+#if defined(XIAO_ESP32S3) || defined(ARDUINO_XIAO_ESP32S3) || defined(USE_MPU6050)
+Mpu6050Imu imu;
+Max30100PpgSensor ppg_sensor;
+#else
 Bmi270Imu imu;
+Max30102PpgSensor ppg_sensor;
+#endif
+
 Sht30TempHumiditySensor ambient_sensor;
 Tmp117SkinTempSensor skin_sensor;
-Max30102PpgSensor ppg_sensor;
 A7670eCellularModem modem(Serial1, pins::kModemPowerEnable);
 GpioLed led(pins::kLed);
 GpioButton button(pins::kSosButton);
 GpioHaptic haptic(pins::kBuzzer, pins::kVibrator);
 AdcPowerSource battery(pins::kBatteryAdc, /*divider_ratio=*/2.0f, config.low_battery_threshold_pct);
+Esp32BleUartService ble_service;
 
 SosController sos_controller(config, modem, led, haptic, battery);
 
@@ -168,12 +191,14 @@ void setup() {
     esp_task_wdt_add(nullptr);
 
     Serial1.begin(115200, SERIAL_8N1, /*rx=*/16, /*tx=*/17);
-    Wire.begin();
+    Wire.begin(pins::kSda, pins::kScl);
 
     imu.begin();
     ambient_sensor.begin();
     skin_sensor.begin();
     ppg_sensor.begin();
+    ble_service.begin(config.ble_device_name);
+    sos_controller.attachBle(&ble_service);
     esp_task_wdt_reset();
 
     restorePersistedState();
@@ -198,10 +223,11 @@ void setup() {
         if (!ambient.valid || !skin.valid) {
             Serial.println("[FieldGuard] ambient/skin sensor degraded this cycle");
         }
-        if (ambient.valid && skin.valid) {
-            heat_detected =
-                heat_estimator.update(ambient.temperature_c, ambient.humidity_pct,
-                                      skin.temperature_c, ppg.heart_rate_bpm, millis(), ppg.valid);
+        if (ambient.valid || skin.valid) {
+            HeatEvalResult hr = heat_estimator.updateWithMetrics(
+                ambient.temperature_c, ambient.humidity_pct, skin.temperature_c,
+                ppg.heart_rate_bpm, millis(), ppg.valid, ambient.valid, skin.valid);
+            heat_detected = hr.alert || hr.tier == HeatRiskTier::kCriticalAlarm;
         }
     }
     esp_task_wdt_reset();

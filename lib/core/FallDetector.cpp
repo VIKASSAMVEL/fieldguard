@@ -26,6 +26,8 @@ FallDetector::FallDetector(const Config& config) : config_(config) {}
 bool FallDetector::update(const ImuSample& sample) {
     float mag = accelMagnitude(sample);
     float tilt = verticalTiltDeg(sample);
+    last_mag_g_ = mag;
+    last_tilt_deg_ = tilt;
 
     if (state_ == State::kNormal) {
         if (mag >= config_.fall_accel_threshold_g) {
@@ -61,6 +63,41 @@ bool FallDetector::update(const ImuSample& sample) {
         state_ = State::kNormal;
         stillness_started_ = false;
         return tilt_change >= config_.fall_tilt_change_deg;
+    }
+    return false;
+}
+
+void FallDetector::resetHeelTapDetector() {
+    first_tap_seen_ = false;
+    in_tap_peak_ = false;
+    last_tap_ms_ = 0;
+}
+
+bool FallDetector::detectHeelDoubleTap(const ImuSample& sample) {
+    float mag = accelMagnitude(sample);
+    uint32_t now_ms = sample.timestamp_ms;
+
+    if (first_tap_seen_ && (now_ms - last_tap_ms_ > config_.heel_tap_max_gap_ms)) {
+        first_tap_seen_ = false;
+    }
+
+    if (mag >= config_.heel_tap_g_threshold) {
+        if (!in_tap_peak_) {
+            in_tap_peak_ = true;
+            if (!first_tap_seen_) {
+                first_tap_seen_ = true;
+                last_tap_ms_ = now_ms;
+            } else {
+                uint32_t dt = now_ms - last_tap_ms_;
+                if (dt >= config_.heel_tap_min_gap_ms && dt <= config_.heel_tap_max_gap_ms) {
+                    resetHeelTapDetector();
+                    return true;
+                }
+                last_tap_ms_ = now_ms;
+            }
+        }
+    } else if (mag <= config_.heel_tap_release_g) {
+        in_tap_peak_ = false;
     }
     return false;
 }

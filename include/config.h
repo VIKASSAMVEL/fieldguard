@@ -4,31 +4,45 @@
 namespace fieldguard {
 
 struct Config {
-    // Fall detection
+    // Fall detection & hands-free heel double-tap cancel
     float fall_accel_threshold_g = 2.5f;
     float fall_stillness_accel_g = 0.3f;
     uint32_t fall_stillness_window_ms = 2000;
     float fall_tilt_change_deg = 45.0f;
+    float heel_tap_g_threshold = 1.8f;
+    float heel_tap_release_g = 1.35f;
+    uint32_t heel_tap_min_gap_ms = 180;
+    uint32_t heel_tap_max_gap_ms = 650;
 
-    // Heat stress
+    // Heat stress & Moran Physiological Strain Index (PSI)
     float heat_skin_temp_threshold_c = 38.5f;
+    float heat_skin_temp_warning_c = 37.8f;
     float heat_hr_threshold_bpm = 120.0f;
+    float heat_hr_critical_bpm = 135.0f;
     float heat_wbgt_threshold_c = 31.0f;
+    float heat_psi_elevated = 3.5f;
+    float heat_psi_warning = 6.0f;
+    float heat_psi_critical = 8.0f;
     uint32_t heat_averaging_window_ms = 45000;
 
     // Sampling
     uint32_t ambient_sample_interval_ms = 5000;
     uint32_t imu_poll_interval_ms = 200;
 
-    // SOS
+    // SOS & 15s Pre-Alert grace window
     uint32_t sos_suspect_debounce_ms = 3000;
+    bool sos_enable_pre_alert = false;  // Opt-in for interactive wearable/sim pods
+    uint32_t sos_pre_alert_window_ms = 15000;
     uint32_t sos_cooldown_ms = 300000;
     uint8_t sos_sms_retry_limit = 3;
     // Network registration and GNSS fix have independent budgets so a slow
     // fix can't silently double the time spent waiting on the network too.
     uint32_t sos_network_wait_timeout_ms = 15000;
     uint32_t sos_gnss_fix_timeout_ms = 30000;
-    const char* sos_primary_contact = "+910000000000";
+    const char* sos_primary_contact = "+919840123456";
+
+    // BLE Nordic UART identifiers
+    const char* ble_device_name = "FieldGuard-Pod1";
 
     // Battery
     float low_battery_threshold_pct = 15.0f;
